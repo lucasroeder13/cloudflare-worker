@@ -1,11 +1,28 @@
+function corsHeaders() {
+  return {
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-headers": "content-type"
+  };
+}
+
+function withCors(response) {
+  const headers = new Headers(response.headers);
+  const cors = corsHeaders();
+  Object.entries(cors).forEach(([key, value]) => headers.set(key, value));
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "content-type": "application/json",
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET,POST,OPTIONS",
-      "access-control-allow-headers": "content-type"
+      ...corsHeaders()
     }
   });
 }
@@ -344,15 +361,24 @@ export class AppStateDO {
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
-      return json({ ok: true });
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders()
+      });
     }
 
     if (!env.APP_STATE) {
       return json({ error: "APP_STATE Durable Object binding missing" }, 500);
     }
 
-    const id = env.APP_STATE.idFromName("global-state");
-    const stub = env.APP_STATE.get(id);
-    return stub.fetch(request);
+    try {
+      const id = env.APP_STATE.idFromName("global-state");
+      const stub = env.APP_STATE.get(id);
+      const response = await stub.fetch(request);
+      return withCors(response);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "internal error";
+      return json({ error: message }, 500);
+    }
   }
 };
