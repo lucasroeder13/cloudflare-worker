@@ -1,0 +1,11 @@
+name = "spot-multi-plugin-worker"
+main = "src/worker.js"
+compatibility_date = "2026-03-26"
+
+[[durable_objects.bindings]]
+name = "APP_STATE"
+class_name = "AppStateDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AppStateDO"]
